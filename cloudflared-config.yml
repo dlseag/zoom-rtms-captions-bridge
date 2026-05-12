@@ -1,0 +1,10 @@
+# v5 cloudflared config — 与 v4 共用同一条隧道
+# 指向宿主机 8081（v5 captions-bridge webhook 端口）
+tunnel: 07484e63-8aa4-4a28-9806-5c2898971cff
+credentials-file: /home/nonroot/.cloudflared/07484e63-8aa4-4a28-9806-5c2898971cff.json
+protocol: http2
+
+ingress:
+  - hostname: zoom-rtms.abby34.com
+    service: http://host.docker.internal:8081
+  - service: http_status:404

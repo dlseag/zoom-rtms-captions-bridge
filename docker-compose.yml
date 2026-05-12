@@ -1,0 +1,38 @@
+name: rtms-captions-v5
+
+services:
+  captions-bridge:
+    platform: linux/amd64
+    build: ./captions-bridge
+    container_name: rtms-captions-bridge-v5
+    ports:
+      # Host port (Zoom tunnel / ngrok) → container webhook listener (always 8081 inside)
+      - "${ZM_RTMS_PORT:-8081}:8081"
+      # OAuth callback for `npm run get-token` / ./scripts/trigger.sh
+      - "${ZOOM_OAUTH_PORT:-3000}:3000"
+    environment:
+      ZM_RTMS_CLIENT: ${ZM_RTMS_CLIENT:?set in .env}
+      ZM_RTMS_SECRET: ${ZM_RTMS_SECRET:?set in .env}
+      ZM_RTMS_PORT: "8081"
+      ZM_RTMS_PATH: ${ZM_RTMS_PATH:-/webhook}
+      CAPTIONS_WS: ${CAPTIONS_WS:?set in .env}
+      RTMS_CAPTION_MIN_FINAL_CHARS: ${RTMS_CAPTION_MIN_FINAL_CHARS:-24}
+      CAPTIONS_RECONNECT_MS: ${CAPTIONS_RECONNECT_MS:-3000}
+      ZM_RTMS_LOG_LEVEL: ${ZM_RTMS_LOG_LEVEL:-info}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # ── Cloudflare Tunnel（公网 HTTPS → 本机 :8081）──
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: rtms-cloudflared-v5
+    restart: unless-stopped
+    command: tunnel --config /etc/cloudflared/config.yml run zoom-rtms
+    volumes:
+      - ${HOME}/.cloudflared:/home/nonroot/.cloudflared:ro
+      - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - captions-bridge
